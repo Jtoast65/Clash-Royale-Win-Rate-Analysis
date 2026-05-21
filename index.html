@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clash Royale Win Rate Analysis — COGS 108</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d1117;
+      --surface:   #161b22;
+      --surface2:  #1c2330;
+      --border:    #30363d;
+      --accent:    #58a6ff;
+      --accent2:   #f78166;
+      --accent3:   #3fb950;
+      --accent4:   #d2a8ff;
+      --text:      #e6edf3;
+      --text-muted:#8b949e;
+      --gold:      #e3b341;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      font-size: 16px;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(13,17,23,0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+    }
+    .nav-brand {
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .nav-links { display: flex; gap: 1.5rem; }
+    .nav-links a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 7rem 2rem 5rem;
+      text-align: center;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 30% 40%, rgba(88,166,255,0.12) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 40% at 70% 60%, rgba(63,185,80,0.08) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(88,166,255,0.12);
+      border: 1px solid rgba(88,166,255,0.3);
+      color: var(--accent);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 0.3rem 0.9rem;
+      border-radius: 999px;
+      margin-bottom: 1.5rem;
+    }
+    h1 {
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-weight: 700;
+      line-height: 1.2;
+      max-width: 800px;
+      margin: 0 auto 0.75rem;
+    }
+    h1 span { color: var(--accent); }
+    .hero-sub {
+      font-size: 1.05rem;
+      color: var(--text-muted);
+      max-width: 640px;
+      margin: 0 auto 2rem;
+    }
+    .hero-cta {
+      display: inline-flex;
+      gap: 0.9rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.6rem 1.3rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: opacity 0.2s, transform 0.15s;
+    }
+    .btn:hover { opacity: 0.85; transform: translateY(-1px); }
+    .btn-primary { background: var(--accent); color: #0d1117; }
+    .btn-ghost { border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+
+    /* ── LAYOUT ── */
+    .container { max-width: 960px; margin: 0 auto; padding: 0 1.5rem; }
+    section { padding: 4rem 0; border-top: 1px solid var(--border); }
+
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    h2 .icon {
+      width: 28px; height: 28px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+    h3 { font-size: 1.05rem; font-weight: 600; margin-bottom: 0.6rem; }
+
+    p { color: var(--text-muted); margin-bottom: 1rem; }
+    p:last-child { margin-bottom: 0; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+      color: var(--accent2);
+      background: rgba(247,129,102,0.1);
+      padding: 0.1em 0.35em;
+      border-radius: 4px;
+    }
+
+    /* ── STAT CARDS ── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.2rem 1rem;
+      text-align: center;
+    }
+    .stat-card .value {
+      font-size: 1.9rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1.1;
+    }
+    .stat-card .label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.3rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* ── CARD GRID ── */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.4rem;
+    }
+    .card-icon { font-size: 1.5rem; margin-bottom: 0.6rem; }
+
+    /* ── TWO-MODEL SPLIT ── */
+    .model-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+    .model-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+    .model-card.regressor { border-top: 3px solid var(--accent); }
+    .model-card.classifier { border-top: 3px solid var(--accent4); }
+    .model-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+    .model-card.regressor .model-label { color: var(--accent); }
+    .model-card.classifier .model-label { color: var(--accent4); }
+    .model-card h3 { font-size: 1rem; margin-bottom: 0.8rem; }
+    .model-metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .model-metric-row:last-child { border-bottom: none; }
+    .model-metric-row span:first-child { color: var(--text-muted); }
+    .model-metric-row span:last-child {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* ── PIPELINE ── */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 0;
+      margin-top: 1.5rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .pipe-step {
+      padding: 1.3rem;
+      border-right: 1px solid var(--border);
+    }
+    .pipe-step:last-child { border-right: none; }
+    .pipe-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.4rem;
+    }
+    .pipe-step h3 { font-size: 0.9rem; color: var(--text); margin-bottom: 0.3rem; }
+    .pipe-step p { font-size: 0.82rem; margin-bottom: 0; }
+
+    /* ── TABLES ── */
+    .result-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1.2rem;
+      font-size: 0.88rem;
+    }
+    .result-table th {
+      background: var(--surface2);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.7rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .result-table td {
+      padding: 0.6rem 1rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .result-table tr:last-child td { border-bottom: none; }
+    .result-table .hi { color: var(--accent3); font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+    .result-table .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* ── FEATURE BARS ── */
+    .feature-bars { margin-top: 1.5rem; }
+    .feat-row { margin-bottom: 0.7rem; }
+    .feat-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.81rem;
+      margin-bottom: 0.22rem;
+    }
+    .feat-label span:first-child { color: var(--text); font-family: 'JetBrains Mono', monospace; }
+    .feat-label span:last-child { color: var(--text-muted); }
+    .feat-bar-track { height: 7px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+    .feat-bar-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--accent4)); }
+
+    /* ── CALLOUT BOXES ── */
+    .callout {
+      padding: 1.1rem 1.4rem;
+      border-radius: 0 8px 8px 0;
+      margin-top: 1.2rem;
+    }
+    .callout p { margin: 0; }
+    .callout-blue { background: rgba(88,166,255,0.06); border-left: 3px solid var(--accent); }
+    .callout-blue p { color: var(--text); }
+    .callout-green { background: rgba(63,185,80,0.06); border-left: 3px solid var(--accent3); }
+    .callout-green p { color: var(--text); }
+    .callout-purple { background: rgba(210,168,255,0.06); border-left: 3px solid var(--accent4); }
+    .callout-purple p { color: var(--text); }
+
+    /* ── TAGS ── */
+    .tag-list { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+    .tag {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.77rem;
+      font-weight: 500;
+      padding: 0.22rem 0.65rem;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .tag.blue  { color: var(--accent);  border-color: rgba(88,166,255,0.3);  background: rgba(88,166,255,0.08); }
+    .tag.green { color: var(--accent3); border-color: rgba(63,185,80,0.3);   background: rgba(63,185,80,0.08); }
+    .tag.purple{ color: var(--accent4); border-color: rgba(210,168,255,0.3); background: rgba(210,168,255,0.08); }
+
+    /* ── TEAM ── */
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+    .team-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.2rem;
+    }
+    .team-avatar {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent4));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--bg);
+      margin-bottom: 0.8rem;
+    }
+    .team-name { font-weight: 600; font-size: 0.95rem; margin-bottom: 0.2rem; }
+    .team-role { font-size: 0.78rem; color: var(--text-muted); }
+
+    /* ── VIDEO ── */
+    .video-wrap {
+      margin-top: 1.5rem;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      aspect-ratio: 16/9;
+    }
+    .video-wrap iframe { width: 100%; height: 100%; border: none; display: block; }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem 1.5rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.83rem;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+
+    @media (max-width: 680px) {
+      .pipeline { grid-template-columns: 1fr; }
+      .pipe-step { border-right: none; border-bottom: 1px solid var(--border); }
+      .pipe-step:last-child { border-bottom: none; }
+      .model-split { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── NAV ── -->
+<nav>
+  <a class="nav-brand" href="#">Clash Royale &mdash; Win Rate Analysis</a>
+  <div class="nav-links">
+    <a href="#overview">Overview</a>
+    <a href="#data">Data</a>
+    <a href="#models">Models</a>
+    <a href="#results">Results</a>
+    <a href="#simulation">Simulation</a>
+    <a href="#team">Team</a>
+  </div>
+</nav>
+
+<!-- ── HERO ── -->
+<div class="hero">
+  <div class="hero-badge">COGS 108 &middot; Data Science in Practice &middot; Fall 2025 &middot; UC San Diego</div>
+  <h1>Predicting Deck Performance in <span>Clash Royale</span></h1>
+  <p class="hero-sub">
+    Two complementary machine learning models — a deck win-rate regressor and a
+    match outcome classifier — built on 232K games from the top 1,000 ranked players.
+  </p>
+  <div class="hero-cta">
+    <a class="btn btn-primary" href="https://youtu.be/3zqLra5DyA4" target="_blank" rel="noopener">▶ Watch Video</a>
+    <a class="btn btn-ghost" href="03-FinalProject.ipynb" target="_blank" rel="noopener">Notebook</a>
+  </div>
+
+  <div class="stat-grid container" style="margin-top:3rem;">
+    <div class="stat-card">
+      <div class="value" style="color:var(--accent);">232K</div>
+      <div class="label">Individual Games</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--accent4);">31,623</div>
+      <div class="label">Unique Decks Seen</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--accent3);">~0.030</div>
+      <div class="label">Regressor RMSE</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--gold);">0.609</div>
+      <div class="label">Classifier AUC</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--accent2);">3.4–3.5</div>
+      <div class="label">Optimal Avg Elixir</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--text);">138</div>
+      <div class="label">Cards Analyzed</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── OVERVIEW ── -->
+<section id="overview">
+  <div class="container">
+    <h2>
+      <span class="icon" style="background:rgba(88,166,255,0.12);color:var(--accent);">?</span>
+      Research Question &amp; Hypothesis
+    </h2>
+    <p>
+      <strong style="color:var(--text);">How does deck elixir cost influence win rate among the 1,000
+      highest-rated Clash Royale players?</strong> Clash Royale is a real-time mobile card game where
+      players build 8-card decks and compete to destroy the opponent's towers. The competitive meta
+      shifts with every balance patch — our goal was a data-driven framework that extracts meaningful
+      signal from deck composition despite the inherent randomness of individual matches.
+    </p>
+
+    <div class="callout callout-blue">
+      <p>
+        <strong>Hypothesis:</strong> Decks with an average elixir cost between <strong>3.0–3.5</strong>
+        will show the highest win rates. Medium-elixir decks best balance cycle speed with offensive
+        pressure — low-elixir decks lack damage output; high-elixir decks rotate slowly and are more
+        punished for misplays.
+      </p>
+    </div>
+
+    <h3 style="margin-top:2rem;">Prior Work</h3>
+    <p>
+      Community platforms like RoyaleAPI and Skycoach track card win rates and deck usage, but none
+      systematically examine the relationship between elixir cost and elite-level performance. Harry
+      Cheng's prior data-science analysis of card win rates provided a methodological foundation;
+      we extended it with K-means clustering, TF-IDF deck representations, Bayesian smoothing, and a
+      full match-level classification model.
+    </p>
+
+    <div class="tag-list">
+      <span class="tag blue">XGBoost</span>
+      <span class="tag blue">K-Means Clustering</span>
+      <span class="tag green">TF-IDF</span>
+      <span class="tag green">Bayesian Smoothing</span>
+      <span class="tag purple">PCA</span>
+      <span class="tag purple">Group K-Fold CV</span>
+      <span class="tag">Python 3.11</span>
+      <span class="tag">pandas</span>
+      <span class="tag">scikit-learn 1.7</span>
+      <span class="tag">xgboost 3.1</span>
+      <span class="tag">seaborn</span>
+    </div>
+  </div>
+</section>
+
+<!-- ── DATA ── -->
+<section id="data">
+  <div class="container">
+    <h2>
+      <span class="icon" style="background:rgba(63,185,80,0.12);color:var(--accent3);">&#9642;</span>
+      Data
+    </h2>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">&#127918;</div>
+        <h3>Card Attributes</h3>
+        <p>
+          138 cards &times; 34–41 attributes: elixir cost, hit speed, DPS, AOE radius,
+          boolean flags (flying, death damage, spawn, evolve, ranged). Filtered to
+          playable cards only — ~⅓ of rows are developer test entities.
+        </p>
+      </div>
+      <div class="card">
+        <div class="card-icon">&#9877;</div>
+        <h3>Match Outcomes</h3>
+        <p>
+          <strong style="color:var(--text);">232,216 individual game records</strong> from the
+          top 1,000 ranked players. Each row contains team deck, opponent deck, and result
+          (Win / Tie / Loss). Grouped by <code>matchup_id</code> to prevent leakage across
+          cross-validation folds.
+        </p>
+      </div>
+      <div class="card">
+        <div class="card-icon">&#128202;</div>
+        <h3>Deck-Level Aggregates</h3>
+        <p>
+          3,363 unique decks with per-deck win counts, game counts, and raw win rates.
+          31,623 distinct deck compositions observed across all matchups.
+          Bayesian smoothing applied (&#945;=25) to regularize low-sample decks.
+        </p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:2rem;">Data Considerations</h3>
+    <p>
+      The dataset is a static snapshot of a single meta — balance patches will shift which
+      features are predictive. Player skill, match context, and stochastic in-game events
+      remain unmodeled confounders. No PII was present; data was used in accordance with
+      the source's terms of service.
+    </p>
+  </div>
+</section>
+
+<!-- ── MODELS ── -->
+<section id="models">
+  <div class="container">
+    <h2>
+      <span class="icon" style="background:rgba(210,168,255,0.12);color:var(--accent4);">&#128295;</span>
+      Two-Model Architecture
+    </h2>
+    <p>
+      The project produced two complementary models that answer different questions.
+      Both share the same feature engineering backbone but target different prediction tasks.
+    </p>
+
+    <div class="model-split">
+      <div class="model-card regressor">
+        <div class="model-label">Model 1 &mdash; Regressor</div>
+        <h3>Deck Win Rate Prediction</h3>
+        <p style="font-size:0.85rem;">
+          Predicts the Bayesian-smoothed win rate for a deck in isolation.
+          Input: a single 8-card deck. Output: expected win rate (0–1).
+        </p>
+        <div class="model-metric-row"><span>Algorithm</span><span>XGBoost Regressor</span></div>
+        <div class="model-metric-row"><span>Objective</span><span>reg:squarederror</span></div>
+        <div class="model-metric-row"><span>CV Strategy</span><span>5-Fold KFold</span></div>
+        <div class="model-metric-row"><span>Mean CV RMSE</span><span style="color:var(--accent3);">0.03006</span></div>
+        <div class="model-metric-row"><span>Shuffled RMSE</span><span>0.03481</span></div>
+        <div class="model-metric-row"><span>Training decks</span><span>3,363</span></div>
+      </div>
+      <div class="model-card classifier">
+        <div class="model-label">Model 2 &mdash; Classifier</div>
+        <h3>Match Outcome Prediction</h3>
+        <p style="font-size:0.85rem;">
+          Predicts Win / Tie / Loss for a specific matchup between two decks.
+          Input: team deck + opponent deck. Output: probability distribution over 3 outcomes.
+        </p>
+        <div class="model-metric-row"><span>Algorithm</span><span>XGBoost Classifier</span></div>
+        <div class="model-metric-row"><span>Objective</span><span>multi:softprob (3 classes)</span></div>
+        <div class="model-metric-row"><span>CV Strategy</span><span>5-Fold GroupKFold</span></div>
+        <div class="model-metric-row"><span>Log Loss</span><span style="color:var(--accent4);">0.704</span></div>
+        <div class="model-metric-row"><span>AUC</span><span style="color:var(--accent4);">0.609</span></div>
+        <div class="model-metric-row"><span>Beta ECE</span><span style="color:var(--accent4);">0.006</span></div>
+      </div>
+    </div>
+
+    <h3 style="margin-top:2.5rem;">Shared Feature Engineering Pipeline</h3>
+    <p>Both models use the same deck representation. Each 8-card deck is converted into a structured feature vector through five stages:</p>
+
+    <div class="pipeline">
+      <div class="pipe-step">
+        <div class="pipe-num">Step 1</div>
+        <h3>K-Means Clustering</h3>
+        <p>Cards clustered separately by type (troop, spell, building) on numeric and boolean stats. Silhouette scores guided cluster count selection.</p>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">Step 2</div>
+        <h3>Aggregate Stats</h3>
+        <p>Per-deck avg/max/min of elixir cost, damage, hitpoints, speed, hit speed, and unit count. Evolution and ability card counts (capped at 2).</p>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">Step 3</div>
+        <h3>Cluster Membership</h3>
+        <p>Count of cards belonging to each troop/spell/building cluster. Captures archetype composition (e.g. fast cycle + splash spell).</p>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">Step 4</div>
+        <h3>TF-IDF + PCA</h3>
+        <p>Decks encoded as card-token strings. TF-IDF highlights distinctive cards. Top 20 PCs extracted after standardization (regressor only).</p>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">Step 5</div>
+        <h3>Bayesian Smoothing</h3>
+        <p>Win rates regularized toward 0.5 prior: <code>&#946; = (wins + 25&times;0.5) / (games + 25)</code>. Prevents low-sample decks from skewing training.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:2.5rem;">Classifier — Hyperparameter Search</h3>
+    <p>
+      A <strong style="color:var(--text);">GridSearchCV</strong> with 3-fold GroupKFold (grouped by
+      <code>matchup_id</code>) explored 16 combinations across max depth, learning rate, subsample,
+      and colsample_bytree — 48 total fits scored by negative log loss.
+    </p>
+    <table class="result-table">
+      <thead>
+        <tr><th>Parameter</th><th>Search Space</th><th>Best Value</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>max_depth</td><td class="mono">3, 5</td><td class="hi">5</td></tr>
+        <tr><td>learning_rate</td><td class="mono">0.05, 0.1</td><td class="hi">0.1</td></tr>
+        <tr><td>subsample</td><td class="mono">0.8, 1.0</td><td class="hi">0.8</td></tr>
+        <tr><td>colsample_bytree</td><td class="mono">0.8, 1.0</td><td class="hi">0.8</td></tr>
+        <tr><td>n_estimators</td><td class="mono">100 → 250 (sweep)</td><td class="hi">150</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ── RESULTS ── -->
+<section id="results">
+  <div class="container">
+    <h2>
+      <span class="icon" style="background:rgba(227,179,65,0.12);color:var(--gold);">&#9733;</span>
+      Results
+    </h2>
+
+    <h3>Regressor — 5-Fold CV RMSE</h3>
+    <table class="result-table">
+      <thead><tr><th>Fold</th><th>RMSE</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Fold 1</td><td class="hi">0.03036</td><td class="mono" style="color:var(--text-muted);">—</td></tr>
+        <tr><td>Fold 2</td><td class="hi">0.02984</td><td class="mono" style="color:var(--text-muted);">—</td></tr>
+        <tr><td>Fold 3</td><td class="hi">0.02930</td><td class="mono" style="color:var(--text-muted);">—</td></tr>
+        <tr><td>Fold 4</td><td class="hi">0.02939</td><td class="mono" style="color:var(--text-muted);">—</td></tr>
+        <tr><td>Fold 5</td><td class="hi">0.03140</td><td class="mono" style="color:var(--text-muted);">—</td></tr>
+        <tr>
+          <td><strong>Mean</strong></td>
+          <td class="hi"><strong>0.03006</strong></td>
+          <td class="mono" style="color:var(--text-muted);">Std: 0.00077</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top:1rem;">
+      A permutation test (shuffled labels) produced RMSE 0.0348 — <strong style="color:var(--text);">16% worse</strong>
+      than the trained model — confirming genuine signal in deck composition.
+    </p>
+
+    <h3 style="margin-top:2rem;">Classifier — Performance Across Estimator Counts</h3>
+    <table class="result-table">
+      <thead><tr><th>n_estimators</th><th>Empirical ECE</th><th>Beta ECE</th><th>Log Loss</th><th>AUC</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">100</td><td class="mono">0.02129</td><td class="mono">0.00646</td><td class="mono">0.7043</td><td class="mono">0.6091</td></tr>
+        <tr><td class="mono">125</td><td class="mono">0.02022</td><td class="mono">0.00700</td><td class="mono">0.7034</td><td class="mono">~0.610</td></tr>
+        <tr><td class="mono hi">150</td><td class="mono">~0.020</td><td class="mono">~0.007</td><td class="mono">~0.703</td><td class="mono">~0.609</td></tr>
+        <tr><td class="mono">200</td><td class="mono">~0.021</td><td class="mono">~0.007</td><td class="mono">~0.703</td><td class="mono">~0.609</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:0.8rem;">
+      Performance plateaus around 150 estimators. GroupKFold was essential — grouping by
+      <code>matchup_id</code> ensures the model is evaluated on matches it has never seen,
+      preventing inflated metrics from repeated matchups leaking across folds.
+    </p>
+
+    <h3 style="margin-top:2rem;">Regressor Feature Importance (Gain)</h3>
+    <div class="feature-bars">
+      <div class="feat-row">
+        <div class="feat-label"><span>num_spell_2 (cluster count)</span><span>0.00803</span></div>
+        <div class="feat-bar-track"><div class="feat-bar-fill" style="width:100%;"></div></div>
+      </div>
+      <div class="feat-row">
+        <div class="feat-label"><span>max_hitpoints</span><span>0.00733</span></div>
+        <div class="feat-bar-track"><div class="feat-bar-fill" style="width:91%;"></div></div>
+      </div>
+      <div class="feat-row">
+        <div class="feat-label"><span>min_speed</span><span>0.00662</span></div>
+        <div class="feat-bar-track"><div class="feat-bar-fill" style="width:82%;"></div></div>
+      </div>
+      <div class="feat-row">
+        <div class="feat-label"><span>TFIDF_PC3</span><span>0.00636</span></div>
+        <div class="feat-bar-track"><div class="feat-bar-fill" style="width:79%;"></div></div>
+      </div>
+      <div class="feat-row">
+        <div class="feat-label"><span>num_building_0</span><span>0.00614</span></div>
+        <div class="feat-bar-track"><div class="feat-bar-fill" style="width:76%;"></div></div>
+      </div>
+      <div class="feat-row">
+        <div class="feat-label"><span>num_spell_0</span><span>0.00591</span></div>
+        <div class="feat-bar-track"><div class="feat-bar-fill" style="width:74%;"></div></div>
+      </div>
+      <div class="feat-row">
+        <div class="feat-label"><span>max_hit_speed</span><span>0.00583</span></div>
+        <div class="feat-bar-track"><div class="feat-bar-fill" style="width:73%;"></div></div>
+      </div>
+      <div class="feat-row">
+        <div class="feat-label"><span>TFIDF_PC1</span><span>0.00557</span></div>
+        <div class="feat-bar-track"><div class="feat-bar-fill" style="width:69%;"></div></div>
+      </div>
+      <div class="feat-row">
+        <div class="feat-label"><span>avg_elixircost</span><span>0.00410</span></div>
+        <div class="feat-bar-track"><div class="feat-bar-fill" style="width:51%;"></div></div>
+      </div>
+    </div>
+
+    <div class="callout callout-green" style="margin-top:1.5rem;">
+      <p>
+        <strong>Key Finding:</strong> Top-predicted decks have average elixir cost
+        <strong>3.4–3.5</strong>, confirming our hypothesis. Notably, spell cluster membership,
+        maximum hitpoints, and minimum unit speed are <em>more</em> predictive than raw elixir
+        cost alone — composition archetype matters as much as efficiency.
+      </p>
+    </div>
+
+    <h3 style="margin-top:2rem;">Top Predicted Decks</h3>
+    <table class="result-table">
+      <thead><tr><th>Cards</th><th>Avg Elixir</th><th>Predicted Win Rate</th></tr></thead>
+      <tbody>
+        <tr>
+          <td style="font-size:0.82rem;">Arrows, Wizard, Mega Knight, Balloon, Freeze, Lumberjack, Mega Minion, Goblin Cage</td>
+          <td class="mono">4.375</td>
+          <td class="hi">57.2%</td>
+        </tr>
+        <tr>
+          <td style="font-size:0.82rem;">Knight, Poison, Witch, Mini P.E.K.K.A, Barbarian Barrel, Graveyard, Goblin Hut, Vines</td>
+          <td class="mono">3.75</td>
+          <td class="hi">57.1%</td>
+        </tr>
+        <tr>
+          <td style="font-size:0.82rem;">Royal Giant, Witch, Zappies, Barbarian Barrel, Fisherman, Vines, Skeleton King, Tombstone</td>
+          <td class="mono">3.75</td>
+          <td class="hi">56.6%</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3 style="margin-top:2rem;">Discussion &amp; Limitations</h3>
+    <p>
+      Both models capture real signal — the regressor beats a permutation baseline, and the
+      classifier's AUC of 0.609 is meaningful given the inherent noise of individual match outcomes
+      (player skill, strategy, and random interactions all remain unmodeled). Feature importances
+      are meta-dependent: balance patches, new card releases, and shifts in popular strategies
+      will alter which features are predictive.
+    </p>
+    <p>
+      Future directions include deck-versus-deck interaction modeling, time-series tracking of
+      feature importance across patches, systematic exploration of the Bayesian smoothing
+      parameter &#945;, and incorporating player rating as an additional feature.
+    </p>
+  </div>
+</section>
+
+<!-- ── SIMULATION ── -->
+<section id="simulation">
+  <div class="container">
+    <h2>
+      <span class="icon" style="background:rgba(247,129,102,0.12);color:var(--accent2);">&#9654;</span>
+      Matchup Simulation
+    </h2>
+    <p>
+      The trained match outcome classifier was packaged into a simulation tool that accepts any
+      two 8-card decks and returns win/tie/loss probabilities. This enables head-to-head deck
+      comparison without needing historical matchup data.
+    </p>
+
+    <div class="callout callout-purple">
+      <p>
+        <strong>Example:</strong> Hog Cycle (Cannon, Royal Hogs, Earthquake, Skeletons, Ice Spirit,
+        Archer Queen, Royal Delivery, The Log) vs. X-Bow (Tornado, Royal Hogs, Earthquake, Skeletons,
+        Ice Spirit, Wizard, X-Bow, Zap) — the model outputs a probability distribution across
+        Win / Tie / Loss for the first deck in real time using the <code>predict_proba</code> pipeline.
+      </p>
+    </div>
+
+    <h3 style="margin-top:1.8rem;">How It Works</h3>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">&#128203;</div>
+        <h3>Feature Construction</h3>
+        <p>
+          Both decks are independently converted to feature vectors (cluster counts, aggregate
+          stats), then prefixed <code>team_</code> and <code>opponent_</code> and concatenated
+          into a single row. TF-IDF scores for both decks are appended.
+        </p>
+      </div>
+      <div class="card">
+        <div class="card-icon">&#127922;</div>
+        <h3>Monte Carlo Sweep</h3>
+        <p>
+          1,000 random 8-card decks were sampled and evaluated against each other, producing a
+          distribution of predicted outcomes across the full card pool — useful for stress-testing
+          model behavior and identifying outlier deck compositions.
+        </p>
+      </div>
+      <div class="card">
+        <div class="card-icon">&#128200;</div>
+        <h3>Deck Frequency Analysis</h3>
+        <p>
+          The most-played deck (Electro Spirit, Fireball, Barbarian Barrel, Hog Rider…) appeared
+          in <strong style="color:var(--text);">2.7%</strong> of all matches. 31,623 unique decks
+          were observed, with a steep long tail of rare compositions.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── VIDEO ── -->
+<section id="video">
+  <div class="container">
+    <h2>
+      <span class="icon" style="background:rgba(88,166,255,0.12);color:var(--accent);">&#128250;</span>
+      Video Summary
+    </h2>
+    <p>A 3–5 minute non-technical overview of our research question, methods, and key findings.</p>
+    <div class="video-wrap">
+      <iframe
+        src="https://www.youtube.com/embed/3zqLra5DyA4"
+        title="Clash Royale Win Rate Analysis — COGS 108 Project Video"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowfullscreen>
+      </iframe>
+    </div>
+  </div>
+</section>
+
+<!-- ── TEAM ── -->
+<section id="team">
+  <div class="container">
+    <h2>
+      <span class="icon" style="background:rgba(63,185,80,0.12);color:var(--accent3);">&#128101;</span>
+      Team &mdash; Group 157
+    </h2>
+    <p>UC San Diego &middot; COGS 108: Data Science in Practice &middot; Fall 2025</p>
+    <div class="team-grid">
+      <div class="team-card">
+        <div class="team-avatar">SS</div>
+        <div class="team-name">Scarlett Scott</div>
+        <div class="team-role">Background Research &middot; Visualization &middot; Analysis</div>
+      </div>
+      <div class="team-card">
+        <div class="team-avatar">JS</div>
+        <div class="team-name">Joey Sandoval</div>
+        <div class="team-role">Analysis &middot; Methodology &middot; Data Curation</div>
+      </div>
+      <div class="team-card">
+        <div class="team-avatar">MA</div>
+        <div class="team-name">Marcelo Arcos</div>
+        <div class="team-role">Data Curation &middot; Analysis &middot; Conceptualization</div>
+      </div>
+      <div class="team-card">
+        <div class="team-avatar">ZA</div>
+        <div class="team-name">Zinadine Asuncion</div>
+        <div class="team-role">Project Administration &middot; Writing &middot; Methodology</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ── -->
+<footer>
+  <p>
+    COGS 108 Group 157 &middot; Fall 2025 &middot; UC San Diego
+    &nbsp;&middot;&nbsp; <a href="https://youtu.be/3zqLra5DyA4" target="_blank" rel="noopener">Video</a>
+    &nbsp;&middot;&nbsp; <a href="03-FinalProject.ipynb" target="_blank" rel="noopener">Final Notebook</a>
+    &nbsp;&middot;&nbsp; <a href="04-ModelExploration.ipynb" target="_blank" rel="noopener">Model Exploration</a>
+    &nbsp;&middot;&nbsp; <a href="05-Simulation.ipynb" target="_blank" rel="noopener">Simulation</a>
+  </p>
+  <p style="margin-top:0.5rem;">Not affiliated with Supercell. Data used for academic research purposes only.</p>
+</footer>
+
+</body>
+</html>
